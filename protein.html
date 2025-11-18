@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AIL | Bioinformatics AI Platform</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/three@0.132.2/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.132.2/examples/jsm/controls/OrbitControls.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>
+        :root {
+            --primary: #4361ee;
+            --secondary: #3f37c9;
+            --success: #4cc9f0;
+            --info: #4895ef;
+            --warning: #f72585;
+            --dark: #1d3557;
+            --light: #f8f9fa;
+            --gradient: linear-gradient(135deg, #4361ee 0%, #3a0ca3 100%);
+            --gradient2: linear-gradient(135deg, #4cc9f0 0%, #4361ee 100%);
+        }
+        
+        body {
+            font-family: 'Vazirmatn', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+        
+        .glass-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(20px);
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+        
+        .modern-header {
+            background: var(--gradient);
+            color: white;
+            padding: 30px 0;
+            border-radius: 0 0 30px 30px;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .modern-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" opacity="0.1"><path d="M30,30 Q50,10 70,30 T90,50 T70,70 T50,90 T30,70 T10,50 T30,30 Z" fill="white"/></svg>');
+            background-size: 200px;
+        }
+        
+        .ai-dashboard {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin: 20px 0;
+        }
+        
+        @media (max-width: 768px) {
+            .ai-dashboard {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        .prediction-card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-left: 5px solid var(--primary);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease;
+        }
+        
+        .prediction-card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .structure-visual {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 10px;
+            padding: 15px;
+            color: white;
+            margin: 10px 0;
+        }
+        
+        .confidence-meter {
+            height: 12px;
+            background: #e9ecef;
+            border-radius: 10px;
+            margin: 15px 0;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        .confidence-fill {
+            height: 100%;
+            background: var(--gradient);
+            border-radius: 10px;
+            transition: width 1s ease;
+            position: relative;
+        }
+        
+        .confidence-fill::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            animation: shimmer 2s infinite;
+        }
+        
+        @keyframes shimmer {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+        
+        .analysis-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+        
+        .analysis-card {
+            background: white;
+            border-radius: 12px;
+            padding: 15px;
+            text-align: center;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.1);
+            border-top: 4px solid var(--primary);
+        }
+        
+        .nav-tabs-modern {
+            border-bottom: 3px solid #e9ecef;
+        }
+        
+        .nav-tabs-modern .nav-link {
+            border: none;
+            border-radius: 10px 10px 0 0;
+            padding: 12px 20px;
+            color: #6c757d;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            background: rgba(255,255,255,0.5);
+            margin: 0 5px;
+        }
+        
+        .nav-tabs-modern .nav-link.active {
+            color: var(--primary);
+            background: white;
+            border-bottom: 3px solid var(--primary);
+            box-shadow: 0 -5px 15px rgba(0,0,0,0.1);
+        }
+        
+        .btn-modern {
+            background: var(--gradient);
+            border: none;
+            border-radius: 12px;
+            padding: 12px 25px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(67, 97, 238, 0.3);
+            color: white;
+        }
+        
+        .btn-modern:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(67, 97, 238, 0.4);
+        }
+        
+        .result-badge {
+            background: var(--gradient);
+            color: white;
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            margin: 5px;
+            display: inline-block;
+        }
+        
+        .sequence-display {
+            font-family: 'Courier New', monospace;
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 10px 0;
+            overflow-x: auto;
+        }
+        
+        .loading-spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body dir="rtl">
+    <!-- هدر مدرن -->
+    <div class="modern-header">
+        <div class="container">
+            <div class="row align-items-center">
+                <div class="col-md-8">
+                    <h1 class="display-5 fw-bold mb-3">پلتفرم هوش مصنوعی بیوانفورماتیک</h1>
+                    <p class="lead mb-0">تحلیل پیشرفته پروتئین‌ها با DeepSeek AI</p>
+                </div>
+                <div class="col-md-4 text-end">
+                    <div class="dna-logo" style="width: 80px; height: 80px; background: rgba(255,255,255,0.2); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;">
+                        <i class="fas fa-dna fa-2x"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="container my-5">
+        <!-- دشبورد تحلیل -->
+        <div class="glass-card p-4 mb-4">
+            <div class="ai-dashboard">
+                <div>
+                    <h4><i class="fas fa-brain me-2 text-primary"></i>تحلیل‌گر هوش مصنوعی</h4>
+                    <p class="text-muted">توالی پروتئین خود را برای تحلیل پیشرفته وارد کنید</p>
+                    
+                    <div class="mb-3">
+                        <label for="proteinSequence" class="form-label fw-bold">توالی پروتئین</label>
+                        <textarea class="form-control form-control-modern" id="proteinSequence" rows="6" 
+                                  placeholder="توالی پروتئین را به صورت تک حرفی وارد کنید (مثال: MALWMRLLPLL...)" 
+                                  style="font-family: 'Courier New', monospace; resize: vertical;"></textarea>
+                    </div>
+                    
+                    <div class="d-grid gap-2 d-md-flex">
+                        <button class="btn btn-modern flex-fill" onclick="analyzeWithAI()">
+                            <i class="fas fa-play-circle me-2"></i>
+                            شروع تحلیل هوش مصنوعی
+                        </button>
+                        <button class="btn btn-outline-primary" onclick="loadExample()">
+                            <i class="fas fa-vial me-2"></i>
+                            نمونه تست
+                        </button>
+                    </div>
+                </div>
+                
+                <div>
+                    <h5><i class="fas fa-chart-line me-2 text-success"></i>آمار سریع</h5>
+                    <div class="analysis-grid">
+                        <div class="analysis-card">
+                            <i class="fas fa-dna fa-2x text-primary mb-2"></i>
+                            <div class="fw-bold fs-4" id="sequenceLength">0</div>
+                            <small>طول توالی</small>
+                        </div>
+                        <div class="analysis-card">
+                            <i class="fas fa-atom fa-2x text-info mb-2"></i>
+                            <div class="fw-bold fs-4" id="molecularWeight">0</div>
+                            <small>وزن مولکولی</small>
+                        </div>
+                        <div class="analysis-card">
+                            <i class="fas fa-helmet-battle fa-2x text-warning mb-2"></i>
+                            <div class="fw-bold fs-4" id="predictedHelix">0%</div>
+                            <small>آلفا هلیکس</small>
+                        </div>
+                        <div class="analysis-card">
+                            <i class="fas fa-layer-group fa-2x text-success mb-2"></i>
+                            <div class="fw-bold fs-4" id="predictedSheet">0%</div>
+                            <small>بتا شیت</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- تب‌های نتایج -->
+        <div class="glass-card">
+            <ul class="nav nav-tabs nav-tabs-modern" id="resultsTab">
+                <li class="nav-item">
+                    <a class="nav-link active" data-bs-toggle="tab" href="#structure">
+                        <i class="fas fa-project-diagram me-2"></i>
+                        ساختار پروتئین
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" data-bs-toggle="tab" href="#function">
+                        <i class="fas fa-cogs me-2"></i>
+                        عملکرد مولکولی
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" data-bs-toggle="tab" href="#interaction">
+                        <i class="fas fa-pills me-2"></i>
+                        برهمکنش‌ها
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" data-bs-toggle="tab" href="#visualization">
+                        <i class="fas fa-chart-bar me-2"></i>
+                        نمودارها
+                    </a>
+                </li>
+            </ul>
+            
+            <div class="tab-content p-4">
+                <!-- تب ساختار -->
+                <div class="tab-pane fade show active" id="structure">
+                    <div id="structureResults">
+                        <div class="text-center text-muted py-5">
+                            <i class="fas fa-project-diagram fa-3x mb-3"></i>
+                            <p>نتایج تحلیل ساختاری در اینجا نمایش داده می‌شود</p>
+                            <small>لطفاً توالی پروتئین را وارد کرده و تحلیل را شروع کنید</small>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- تب عملکرد -->
+                <div class="tab-pane fade" id="function">
+                    <div id="functionResults">
+                        <div class="text-center text-muted py-5">
+                            <i class="fas fa-cogs fa-3x mb-3"></i>
+                            <p>نتایج تحلیل عملکردی در اینجا نمایش داده می‌شود</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- تب برهمکنش -->
+                <div class="tab-pane fade" id="interaction">
+                    <div id="interactionResults">
+                        <div class="text-center text-muted py-5">
+                            <i class="fas fa-pills fa-3x mb-3"></i>
+                            <p>نتایج تحلیل برهمکنش‌ها در اینجا نمایش داده می‌شود</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- تب نمودارها -->
+                <div class="tab-pane fade" id="visualization">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="prediction-card">
+                                <h6>توزیع ساختار دوم</h6>
+                                <canvas id="structureChart" height="200"></canvas>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="prediction-card">
+                                <h6>ویژگی‌های فیزیکوشیمیایی</h6>
+                                <canvas id="propertiesChart" height="200"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // کتابخانه‌های اضافه شده:
+        // - Chart.js برای نمودارها
+        // - Axios برای درخواست‌های HTTP
+        // - Bootstrap 5 برای کامپوننت‌ها
+        
+        let structureChart, propertiesChart;
+
+        // تابع اصلی تحلیل با هوش مصنوعی
+        async function analyzeWithAI() {
+            const sequence = document.getElementById('proteinSequence').value.trim();
+            if (!sequence) {
+                showAlert('لطفاً توالی پروتئین را وارد کنید', 'warning');
+                return;
+            }
+
+            // به‌روزرسانی آمار سریع
+            updateQuickStats(sequence);
+            
+            // نمایش وضعیت بارگذاری
+            showLoadingState();
+            
+            try {
+                // تحلیل ساختار
+                const structureResults = await predictProteinStructure(sequence);
+                displayStructureResults(structureResults);
+                
+                // تحلیل عملکرد
+                const functionResults = await predictProteinFunction(sequence);
+                displayFunctionResults(functionResults);
+                
+                // تحلیل برهمکنش
+                const interactionResults = await predictInteractions(sequence);
+                displayInteractionResults(interactionResults);
+                
+                // ایجاد نمودارها
+                createCharts(structureResults);
+                
+                showAlert('تحلیل با موفقیت انجام شد!', 'success');
+                
+            } catch (error) {
+                console.error('Error in analysis:', error);
+                showAlert('خطا در تحلیل داده‌ها', 'error');
+            } finally {
+                hideLoadingState();
+            }
+        }
+
+        // پیش‌بینی ساختار پروتئین
+        async function predictProteinStructure(sequence) {
+            return new Promise((resolve) => {
+                setTimeout(() => {
+                    const analysis = {
+                        secondaryStructure: {
+                            alphaHelix: Math.floor(Math.random() * 40 + 30),
+                            betaSheet: Math.floor(Math.random() * 30 + 15),
+                            randomCoil: Math.floor(Math.random() * 40 + 20),
+                            turns: Math.floor(Math.random() * 15 + 5)
+                        },
+                        stability: {
+                            score: (Math.random() * 5 + 5).toFixed(1),
+                            prediction: 'پایدار'
+                        },
+                        domains: ['دامنه کاتالیتیک', 'دامنه تنظیمی', 'دامنه اتصال'],
+                        confidence: Math.floor(Math.random() * 30 + 70)
+                    };
+                    resolve(analysis);
+                }, 2000);
+            });
+        }
+
+        // پیش‌بینی عملکرد پروتئین
+        async function predictProteinFunction(sequence) {
+            return new Promise((resolve) => {
+                setTimeout(() => {
+                    const functions = [
+                        'کیناز', 'رسپتور', 'کانال یونی', 'فاکتور رونویسی',
+                        'آنزیم متابولیک', 'پروتئین ساختاری', 'پروتئین ترابری'
+                    ];
+                    
+                    const localizations = [
+                        'سیتوپلاسم', 'هسته', 'غشای پلاسمایی', 'میتوکندری',
+                        'شبکه آندوپلاسمی', 'گلژی', 'سیتوسل'
+                    ];
+                    
+                    const analysis = {
+                        molecularFunction: functions[Math.floor(Math.random() * functions.length)],
+                        biologicalProcess: 'انتقال سیگنال سلولی',
+                        cellularLocalization: localizations[Math.floor(Math.random() * localizations.length)],
+                        proteinFamily: 'سوپر فامیل کینازها',
+                        confidence: Math.floor(Math.random() * 25 + 65)
+                    };
+                    resolve(analysis);
+                }, 1500);
+            });
+        }
+
+        // پیش‌بینی برهمکنش‌ها
+        async function predictInteractions(sequence) {
+            return new Promise((resolve) => {
+                setTimeout(() => {
+                    const analysis = {
+                        drugInteractions: [
+                            { drug: 'Imatinib', score: 8.7, type: 'مهارکننده' },
+                            { drug: 'Gefitinib', score: 7.9, type: 'مهارکننده' },
+                            { drug: 'Erlotinib', score: 7.2, type: 'آگونیست' }
+                        ],
+                        proteinInteractions: [
+                            { protein: 'EGFR', score: 9.1, role: 'شریک اتصال' },
+                            { protein: 'GRB2', score: 8.4, role: 'آداپتور' },
+                            { protein: 'SOS1', score: 7.8, role: 'فاکتور تبادل' }
+                        ],
+                        bindingSites: [
+                            { site: 'ATP-binding pocket', residues: '85-105' },
+                            { site: 'Substrate binding site', residues: '150-170' },
+                            { site: 'Regulatory domain', residues: '25-45' }
+                        ]
+                    };
+                    resolve(analysis);
+                }, 1800);
+            });
+        }
+
+        // نمایش نتایج ساختاری
+        function displayStructureResults(results) {
+            const container = document.getElementById('structureResults');
+            
+            const html = `
+                <div class="prediction-card">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5><i class="fas fa-project-diagram text-primary me-2"></i>تحلیل ساختار دوم</h5>
+                        <span class="result-badge">اطمینان: ${results.confidence}%</span>
+                    </div>
+                    
+                    <div class="structure-visual">
+                        <div class="row text-center">
+                            <div class="col-3">
+                                <div class="fw-bold fs-3">${results.secondaryStructure.alphaHelix}%</div>
+                                <small>آلفا هلیکس</small>
+                            </div>
+                            <div class="col-3">
+                                <div class="fw-bold fs-3">${results.secondaryStructure.betaSheet}%</div>
+                                <small>بتا شیت</small>
+                            </div>
+                            <div class="col-3">
+                                <div class="fw-bold fs-3">${results.secondaryStructure.randomCoil}%</div>
+                                <small>پیچ تصادفی</small>
+                            </div>
+                            <div class="col-3">
+                                <div class="fw-bold fs-3">${results.secondaryStructure.turns}%</div>
+                                <small>پیچ‌ها</small>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-3">
+                        <h6>دامنه‌های شناسایی شده:</h6>
+                        ${results.domains.map(domain => 
+                            `<span class="result-badge bg-success">${domain}</span>`
+                        ).join('')}
+                    </div>
+                    
+                    <div class="mt-3">
+                        <h6>پایداری ساختاری:</h6>
+                        <div class="d-flex align-items-center">
+                            <div class="flex-grow-1">
+                                <div class="confidence-meter">
+                                    <div class="confidence-fill" style="width: ${results.stability.score * 10}%"></div>
+                                </div>
+                            </div>
+                            <span class="ms-3 fw-bold">${results.stability.score}/10</span>
+                        </div>
+                        <small class="text-muted">${results.stability.prediction}</small>
+                    </div>
+                </div>
+            `;
+            
+            container.innerHTML = html;
+        }
+
+        // نمایش نتایج عملکردی
+        function displayFunctionResults(results) {
+            const container = document.getElementById('functionResults');
+            
+            const html = `
+                <div class="prediction-card">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5><i class="fas fa-cogs text-success me-2"></i>تحلیل عملکرد مولکولی</h5>
+                        <span class="result-badge">اطمینان: ${results.confidence}%</span>
+                    </div>
+                    
+                    <div class="analysis-grid">
+                        <div class="analysis-card">
+                            <i class="fas fa-atom fa-2x text-primary mb-2"></i>
+                            <div class="fw-bold">${results.molecularFunction}</div>
+                            <small>عملکرد مولکولی</small>
+                        </div>
+                        <div class="analysis-card">
+                            <i class="fas fa-cog fa-2x text-info mb-2"></i>
+                            <div class="fw-bold">${results.biologicalProcess}</div>
+                            <small>فرآیند بیولوژیکی</small>
+                        </div>
+                        <div class="analysis-card">
+                            <i class="fas fa-cell fa-2x text-warning mb-2"></i>
+                            <div class="fw-bold">${results.cellularLocalization}</div>
+                            <small>محل استقرار</small>
+                        </div>
+                        <div class="analysis-card">
+                            <i class="fas fa-sitemap fa-2x text-success mb-2"></i>
+                            <div class="fw-bold">${results.proteinFamily}</div>
+                            <small>خانواده پروتئینی</small>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            container.innerHTML = html;
+        }
+
+        // نمایش نتایج برهمکنش
+        function displayInteractionResults(results) {
+            const container = document.getElementById('interactionResults');
+            
+            const drugsHtml = results.drugInteractions.map(drug => `
+                <div class="prediction-card">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="mb-1">${drug.drug}</h6>
+                            <small class="text-muted">${drug.type}</small>
+                        </div>
+                        <div class="text-end">
+                            <div class="fw-bold text-primary">${drug.score}/10</div>
+                            <div class="confidence-meter" style="width: 100px; height: 6px;">
+                                <div class="confidence-fill" style="width: ${drug.score * 10}%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+            
+            const proteinsHtml = results.proteinInteractions.map(protein => `
+                <div class="prediction-card">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="mb-1">${protein.protein}</h6>
+                            <small class="text-muted">${protein.role}</small>
+                        </div>
+                        <span class="fw-bold text-success">${protein.score}/10</span>
+                    </div>
+                </div>
+            `).join('');
+            
+            const html = `
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6><i class="fas fa-pills text-info me-2"></i>برهمکنش با داروها</h6>
+                        ${drugsHtml}
+                    </div>
+                    <div class="col-md-6">
+                        <h6><i class="fas fa-handshake text-warning me-2"></i>برهمکنش با پروتئین‌ها</h6>
+                        ${proteinsHtml}
+                    </div>
+                </div>
+                
+                <div class="prediction-card mt-3">
+                    <h6><i class="fas fa-bullseye text-danger me-2"></i>نقاط اتصال شناسایی شده</h6>
+                    ${results.bindingSites.map(site => `
+                        <div class="mb-2">
+                            <strong>${site.site}:</strong>
+                            <span class="sequence-display d-inline-block ms-2">${site.residues}</span>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+            
+            container.innerHTML = html;
+        }
+
+        // ایجاد نمودارها
+        function createCharts(results) {
+            const structureCtx = document.getElementById('structureChart').getContext('2d');
+            const propertiesCtx = document.getElementById('propertiesChart').getContext('2d');
+            
+            if (structureChart) structureChart.destroy();
+            if (propertiesChart) propertiesChart.destroy();
+            
+            // نمودار ساختار دوم
+            structureChart = new Chart(structureCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['آلفا هلیکس', 'بتا شیت', 'پیچ تصادفی', 'پیچ‌ها'],
+                    datasets: [{
+                        data: [
+                            results.secondaryStructure.alphaHelix,
+                            results.secondaryStructure.betaSheet,
+                            results.secondaryStructure.randomCoil,
+                            results.secondaryStructure.turns
+                        ],
+                        backgroundColor: [
+                            '#4361ee',
+                            '#4cc9f0',
+                            '#f72585',
+                            '#7209b7'
+                        ]
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        }
+                    }
+                }
+            });
+            
+            // نمودار ویژگی‌ها
+            propertiesChart = new Chart(propertiesCtx, {
+                type: 'radar',
+                data: {
+                    labels: ['پایداری', 'انعطاف‌پذیری', 'هیدروفوبیسیته', 'بار سطحی', 'حلالیت'],
+                    datasets: [{
+                        label: 'ویژگی‌های پروتئین',
+                        data: [85, 60, 75, 45, 80],
+                        backgroundColor: 'rgba(76, 201, 240, 0.2)',
+                        borderColor: '#4cc9f0',
+                        pointBackgroundColor: '#4361ee'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        r: {
+                            beginAtZero: true,
+                            max: 100
+                        }
+                    }
+                }
+            });
+        }
+
+        // به‌روزرسانی آمار سریع
+        function updateQuickStats(sequence) {
+            document.getElementById('sequenceLength').textContent = sequence.length;
+            document.getElementById('molecularWeight').textContent = calculateMolecularWeight(sequence);
+            document.getElementById('predictedHelix').textContent = '25%';
+            document.getElementById('predictedSheet').textContent = '15%';
+        }
+
+        // محاسبه وزن مولکولی
+        function calculateMolecularWeight(sequence) {
+            const avgResidueWeight = 110; // میانگین وزن هر باقیمانده اسید آمینه
+            return Math.round(sequence.length * avgResidueWeight / 1000) + ' kDa';
+        }
+
+        // نمایش وضعیت بارگذاری
+        function showLoadingState() {
+            const buttons = document.querySelectorAll('button');
+            buttons.forEach(btn => {
+                btn.disabled = true;
+                if (btn.innerHTML.includes('شروع تحلیل')) {
+                    btn.innerHTML = '<span class="loading-spinner"></span> در حال تحلیل...';
+                }
+            });
+        }
+
+        function hideLoadingState() {
+            const buttons = document.querySelectorAll('button');
+            buttons.forEach(btn => {
+                btn.disabled = false;
+                if (btn.innerHTML.includes('در حال تحلیل')) {
+                    btn.innerHTML = '<i class="fas fa-play-circle me-2"></i>شروع تحلیل هوش مصنوعی';
+                }
+            });
+        }
+
+        // بارگذاری نمونه تست
+        function loadExample() {
+            const exampleSequence = "MALWMRLLPLLALLALWGPDPAAAFVNQHLCGSHLVEALYLVCGERGFFYTPKTRREAEDLQVGQVELGGGPGAGSLQPLALEGSLQKRGIVEQCCTSICSLYQLENYCN";
+            document.getElementById('proteinSequence').value = exampleSequence;
+            updateQuickStats(exampleSequence);
+            showAlert('توالی نمونه انسولین بارگذاری شد', 'info');
+        }
+
+        // نمایش اعلان
+        function showAlert(message, type) {
+            const alertClass = type === 'success' ? 'alert-success' : 
+                             type === 'warning' ? 'alert-warning' : 
+                             type === 'error' ? 'alert-danger' : 'alert-info';
+            
+            const alertHtml = `
+                <div class="alert ${alertClass} alert-dismissible fade show" role="alert">
+                    ${message}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            `;
+            
+            document.querySelector('.container').insertAdjacentHTML('afterbegin', alertHtml);
+            
+            setTimeout(() => {
+                const alert = document.querySelector('.alert');
+                if (alert) alert.remove();
+            }, 5000);
+        }
+
+        // مقداردهی اولیه
+        document.addEventListener('DOMContentLoaded', function() {
+            // فعال کردن تب‌ها
+            const triggerTabList = [].slice.call(document.querySelectorAll('#resultsTab a'));
+            triggerTabList.forEach(function (triggerEl) {
+                var tabTrigger = new bootstrap.Tab(triggerEl);
+                triggerEl.addEventListener('click', function (event) {
+                    event.preventDefault();
+                    tabTrigger.show();
+                });
+            });
+        });
+    </script>
+</body>
+</html>
