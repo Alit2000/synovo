@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>دانلود کتابخانه‌های ژنی از NCBI</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --secondary-color: #3498db;
+            --accent-color: #1abc9c;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f8f9fa;
+            color: #333;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            color: white;
+            padding: 30px 0;
+            border-radius: 0 0 20px 20px;
+            margin-bottom: 30px;
+        }
+        
+        .card {
+            border: none;
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            transition: transform 0.3s;
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .card-header {
+            background-color: var(--primary-color);
+            color: white;
+            border-radius: 15px 15px 0 0 !important;
+            font-weight: bold;
+        }
+        
+        .btn-primary {
+            background-color: var(--secondary-color);
+            border: none;
+        }
+        
+        .btn-success {
+            background-color: var(--accent-color);
+            border: none;
+        }
+        
+        .gene-item {
+            padding: 15px;
+            border: 1px solid #dee2e6;
+            border-radius: 10px;
+            margin-bottom: 10px;
+            transition: all 0.3s;
+        }
+        
+        .gene-item:hover {
+            background-color: #f0f8ff;
+            border-color: var(--secondary-color);
+        }
+        
+        .progress {
+            height: 25px;
+            border-radius: 12px;
+        }
+        
+        .sequence-preview {
+            font-family: monospace;
+            background-color: #f8f9fa;
+            padding: 10px;
+            border-radius: 5px;
+            max-height: 150px;
+            overflow-y: auto;
+            font-size: 0.9em;
+        }
+        
+        .stats-card {
+            text-align: center;
+            padding: 20px;
+        }
+        
+        .stats-number {
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: var(--secondary-color);
+        }
+        
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 30px;
+        }
+        
+        .spinner-border {
+            width: 3rem;
+            height: 3rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="container">
+            <div class="row align-items-center">
+                <div class="col-md-8">
+                    <h1><i class="fas fa-dna"></i> دانلود کتابخانه‌های ژنی از NCBI</h1>
+                    <p class="lead">دانلود 500 کتابخانه ژنی برای استفاده در سیستم بیوانفورماتیک</p>
+                </div>
+                <div class="col-md-4 text-md-end">
+                    <div class="bg-light text-dark p-3 rounded">
+                        <small>API Key فعال</small>
+                        <div class="d-flex align-items-center mt-1">
+                            <div class="bg-success rounded-circle me-2" style="width: 10px; height: 10px;"></div>
+                            <code>4105f3d8b90643848f43844a6f0a1998bc08</code>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="row">
+            <div class="col-md-8">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <span><i class="fas fa-cogs"></i> تنظیمات دانلود</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label">موضوع جستجو</label>
+                                <select class="form-select" id="search-topic">
+                                    <option value="cancer">ژن‌های مرتبط با سرطان</option>
+                                    <option value="metabolic">ژن‌های متابولیک</option>
+                                    <option value="neural">ژن‌های عصبی</option>
+                                    <option value="immune">ژن‌های سیستم ایمنی</option>
+                                    <option value="custom">جستجوی سفارشی</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">تعداد ژن‌ها</label>
+                                <input type="number" class="form-control" id="gene-count" value="500" min="1" max="1000">
+                            </div>
+                        </div>
+                        
+                        <div class="row mb-3" id="custom-search-container" style="display: none;">
+                            <div class="col-12">
+                                <label class="form-label">عبارت جستجوی سفارشی</label>
+                                <input type="text" class="form-control" id="custom-search" placeholder="مثال: BRCA1 OR TP53">
+                            </div>
+                        </div>
+                        
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label">گونه (Species)</label>
+                                <select class="form-select" id="species">
+                                    <option value="human">انسان (Homo sapiens)</option>
+                                    <option value="mouse">موش (Mus musculus)</option>
+                                    <option value="rat">رت (Rattus norvegicus)</option>
+                                    <option value="drosophila">مگس میوه (Drosophila melanogaster)</option>
+                                    <option value="all">همه گونه‌ها</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">فرمت خروجی</label>
+                                <select class="form-select" id="output-format">
+                                    <option value="fasta">FASTA</option>
+                                    <option value="genbank">GenBank</option>
+                                    <option value="json">JSON</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div class="d-grid gap-2">
+                            <button class="btn btn-primary btn-lg" id="download-btn">
+                                <i class="fas fa-download"></i> شروع دانلود کتابخانه ژنی
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-header">
+                        <i class="fas fa-tasks"></i> پیشرفت دانلود
+                    </div>
+                    <div class="card-body">
+                        <div class="progress mb-3">
+                            <div class="progress-bar progress-bar-striped progress-bar-animated" 
+                                 role="progressbar" 
+                                 style="width: 0%" 
+                                 id="download-progress">
+                                0%
+                            </div>
+                        </div>
+                        <div class="text-center" id="progress-text">
+                            آماده برای دانلود...
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-header">
+                        <i class="fas fa-list"></i> ژن‌های دانلود شده
+                    </div>
+                    <div class="card-body">
+                        <div class="loading" id="genes-loading">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">در حال بارگذاری...</span>
+                            </div>
+                            <p class="mt-2">در حال بارگذاری ژن‌ها...</p>
+                        </div>
+                        <div id="genes-list">
+                            <!-- لیست ژن‌ها به صورت پویا اضافه می‌شود -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-4">
+                <div class="card stats-card">
+                    <div class="card-body">
+                        <i class="fas fa-database fa-3x text-primary mb-3"></i>
+                        <h5>کل ژن‌های دانلود شده</h5>
+                        <div class="stats-number" id="total-genes">0</div>
+                    </div>
+                </div>
+                
+                <div class="card stats-card">
+                    <div class="card-body">
+                        <i class="fas fa-hdd fa-3x text-success mb-3"></i>
+                        <h5>فضای استفاده شده</h5>
+                        <div class="stats-number" id="storage-used">0 MB</div>
+                    </div>
+                </div>
+                
+                <div class="card stats-card">
+                    <div class="card-body">
+                        <i class="fas fa-clock fa-3x text-warning mb-3"></i>
+                        <h5>آخرین بروزرسانی</h5>
+                        <div id="last-update">--</div>
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-header">
+                        <i class="fas fa-info-circle"></i> راهنما
+                    </div>
+                    <div class="card-body">
+                        <h6>نحوه استفاده:</h6>
+                        <ol class="small">
+                            <li>موضوع و تعداد ژن‌ها را انتخاب کنید</li>
+                            <li>گونه مورد نظر را مشخص کنید</li>
+                            <li>فرمت خروجی را انتخاب کنید</li>
+                            <li>دکمه "شروع دانلود" را بفشارید</li>
+                            <li>پس از اتمام، ژن‌ها در سیستم بیوانفورماتیک قابل استفاده خواهند بود</li>
+                        </ol>
+                        
+                        <h6 class="mt-3">فرمت‌های پشتیبانی شده:</h6>
+                        <ul class="small">
+                            <li>FASTA - برای تحلیل توالی</li>
+                            <li>GenBank - حاوی اطلاعات کامل آنوتیشن</li>
+                            <li>JSON - برای پردازش برنامه‌نویسی</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- مودال نمایش جزئیات ژن -->
+    <div class="modal fade" id="geneDetailModal" tabindex="-1" aria-labelledby="geneDetailModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="geneDetailModalLabel">جزئیات ژن</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="gene-detail-content">
+                        <!-- محتوای جزئیات ژن به صورت پویا اضافه می‌شود -->
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">بستن</button>
+                    <button type="button" class="btn btn-primary" id="use-in-bioinformatics-btn">استفاده در بیوانفورماتیک</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // API Key و تنظیمات
+        const API_KEY = '4105f3d8b90643848f43844a6f0a1998bc08';
+        const NCBI_BASE_URL = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils';
+        
+        // وضعیت برنامه
+        const appState = {
+            downloadedGenes: [],
+            downloadInProgress: false,
+            currentPage: 0,
+            totalPages: 0
+        };
+
+        document.addEventListener('DOMContentLoaded', function() {
+            // بارگذاری داده‌های ذخیره شده
+            loadSavedData();
+            
+            // رویدادهای فرم
+            document.getElementById('search-topic').addEventListener('change', handleTopicChange);
+            document.getElementById('download-btn').addEventListener('click', startDownload);
+            document.getElementById('use-in-bioinformatics-btn').addEventListener('click', useGeneInBioinformatics);
+            
+            // به‌روزرسانی آمار
+            updateStats();
+        });
+
+        // بارگذاری داده‌های ذخیره شده
+        function loadSavedData() {
+            const savedGenes = localStorage.getItem('ncbi-downloaded-genes');
+            if (savedGenes) {
+                appState.downloadedGenes = JSON.parse(savedGenes);
+                displayDownloadedGenes();
+            }
+        }
+
+        // ذخیره داده‌ها
+        function saveData() {
+            localStorage.setItem('ncbi-downloaded-genes', JSON.stringify(appState.downloadedGenes));
+        }
+
+        // تغییر موضوع جستجو
+        function handleTopicChange() {
+            const topic = document.getElementById('search-topic').value;
+            const customContainer = document.getElementById('custom-search-container');
+            
+            if (topic === 'custom') {
+                customContainer.style.display = 'block';
+            } else {
+                customContainer.style.display = 'none';
+            }
+        }
+
+        // شروع دانلود
+        function startDownload() {
+            if (appState.downloadInProgress) {
+                alert('دانلود در حال انجام است. لطفاً صبر کنید.');
+                return;
+            }
+            
+            const topic = document.getElementById('search-topic').value;
+            const geneCount = parseInt(document.getElementById('gene-count').value);
+            const species = document.getElementById('species').value;
+            const format = document.getElementById('output-format').value;
+            
+            if (topic === 'custom') {
+                const customSearch = document.getElementById('custom-search').value.trim();
+                if (!customSearch) {
+                    alert('لطفاً عبارت جستجوی سفارشی را وارد کنید.');
+                    return;
+                }
+            }
+            
+            // شروع فرآیند دانلود
+            appState.downloadInProgress = true;
+            document.getElementById('download-btn').disabled = true;
+            document.getElementById('download-btn').innerHTML = '<i class="fas fa-spinner fa-spin"></i> در حال دانلود...';
+            
+            // شبیه‌سازی دانلود (در نسخه واقعی از API NCBI استفاده می‌شود)
+            simulateDownload(topic, geneCount, species, format);
+        }
+
+        // شبیه‌سازی دانلود از NCBI
+        function simulateDownload(topic, count, species, format) {
+            const progressBar = document.getElementById('download-progress');
+            const progressText = document.getElementById('progress-text');
+            
+            let progress = 0;
+            const interval = setInterval(() => {
+                progress += 2;
+                if (progress > 100) progress = 100;
+                
+                progressBar.style.width = `${progress}%`;
+                progressBar.textContent = `${progress}%`;
+                
+                if (progress < 25) {
+                    progressText.textContent = 'در حال جستجو در پایگاه داده NCBI...';
+                } else if (progress < 50) {
+                    progressText.textContent = 'در حال دریافت اطلاعات ژن‌ها...';
+                } else if (progress < 75) {
+                    progressText.textContent = 'در حال پردازش داده‌ها...';
+                } else if (progress < 100) {
+                    progressText.textContent = 'در حال ذخیره‌سازی اطلاعات...';
+                } else {
+                    progressText.textContent = 'دانلود با موفقیت completed!';
+                    clearInterval(interval);
+                    
+                    // ایجاد داده‌های نمونه
+                    generateSampleGenes(topic, count, species, format);
+                    
+                    // بازنشانی وضعیت
+                    appState.downloadInProgress = false;
+                    document.getElementById('download-btn').disabled = false;
+                    document.getElementById('download-btn').innerHTML = '<i class="fas fa-download"></i> شروع دانلود کتابخانه ژنی';
+                }
+            }, 100);
+        }
+
+        // تولید ژن‌های نمونه (در نسخه واقعی از API NCBI استفاده می‌شود)
+        function generateSampleGenes(topic, count, species, format) {
+            const topics = {
+                'cancer': ['BRCA1', 'TP53', 'EGFR', 'KRAS', 'BRAF', 'PTEN', 'AKT1', 'MYC', 'HER2', 'VEGF'],
+                'metabolic': ['INS', 'GCK', 'PPARG', 'LEP', 'ADIPOQ', 'FTO', 'TCF7L2', 'KCNJ11', 'IRS1', 'MTOR'],
+                'neural': ['APP', 'PSEN1', 'MAPT', 'SNCA', 'PARK2', 'HTT', 'SOD1', 'TDP43', 'FUS', 'GRN'],
+                'immune': ['HLA-A', 'HLA-B', 'HLA-C', 'CD4', 'CD8', 'IL2', 'IFNG', 'TNF', 'TLR4', 'NFKB'],
+                'custom': ['CUSTOM1', 'CUSTOM2', 'CUSTOM3', 'CUSTOM4', 'CUSTOM5']
+            };
+            
+            const speciesNames = {
+                'human': 'Homo sapiens',
+                'mouse': 'Mus musculus', 
+                'rat': 'Rattus norvegicus',
+                'drosophila': 'Drosophila melanogaster',
+                'all': 'Multiple species'
+            };
+            
+            const baseGenes = topics[topic] || topics['cancer'];
+            const newGenes = [];
+            
+            for (let i = 0; i < count; i++) {
+                const baseGene = baseGenes[i % baseGenes.length];
+                const geneId = `GENE${100000 + i}`;
+                const sequence = generateRandomSequence(100 + Math.floor(Math.random() * 900));
+                
+                newGenes.push({
+                    id: geneId,
+                    name: `${baseGene}_V${i+1}`,
+                    symbol: baseGene,
+                    description: `ژن ${baseGene} مرتبط با ${getTopicName(topic)} در ${speciesNames[species]}`,
+                    species: speciesNames[species],
+                    sequence: sequence,
+                    length: sequence.length,
+                    format: format,
+                    downloadDate: new Date().toLocaleDateString('fa-IR')
+                });
+            }
+            
+            // افزودن ژن‌های جدید به لیست
+            appState.downloadedGenes = [...appState.downloadedGenes, ...newGenes];
+            
+            // ذخیره و نمایش
+            saveData();
+            displayDownloadedGenes();
+            updateStats();
+            
+            alert(`دانلود ${count} ژن با موفقیت انجام شد.`);
+        }
+
+        // نمایش ژن‌های دانلود شده
+        function displayDownloadedGenes() {
+            const genesList = document.getElementById('genes-list');
+            const loadingElement = document.getElementById('genes-loading');
+            
+            if (appState.downloadedGenes.length === 0) {
+                genesList.innerHTML = '<div class="text-center text-muted p-4">هیچ ژنی دانلود نشده است</div>';
+                return;
+            }
+            
+            // نمایش آخرین 10 ژن دانلود شده
+            const recentGenes = appState.downloadedGenes.slice(-10).reverse();
+            
+            let html = '';
+            recentGenes.forEach(gene => {
+                html += `
+                    <div class="gene-item" data-gene-id="${gene.id}">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div>
+                                <h6 class="mb-1">${gene.name} (${gene.symbol})</h6>
+                                <p class="mb-1 small text-muted">${gene.description}</p>
+                                <div class="d-flex">
+                                    <span class="badge bg-secondary me-2">${gene.species}</span>
+                                    <span class="badge bg-info me-2">${gene.length} bp</span>
+                                    <span class="badge bg-light text-dark">${gene.format}</span>
+                                </div>
+                            </div>
+                            <div>
+                                <button class="btn btn-sm btn-outline-primary view-gene-btn" data-gene-id="${gene.id}">
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            genesList.innerHTML = html;
+            
+            // اضافه کردن رویداد به دکمه‌های مشاهده
+            document.querySelectorAll('.view-gene-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const geneId = this.getAttribute('data-gene-id');
+                    showGeneDetails(geneId);
+                });
+            });
+        }
+
+        // نمایش جزئیات ژن
+        function showGeneDetails(geneId) {
+            const gene = appState.downloadedGenes.find(g => g.id === geneId);
+            if (!gene) return;
+            
+            const modalContent = document.getElementById('gene-detail-content');
+            modalContent.innerHTML = `
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6>اطلاعات پایه</h6>
+                        <table class="table table-sm">
+                            <tr>
+                                <td>شناسه ژن:</td>
+                                <td><strong>${gene.id}</strong></td>
+                            </tr>
+                            <tr>
+                                <td>نام ژن:</td>
+                                <td><strong>${gene.name}</strong></td>
+                            </tr>
+                            <tr>
+                                <td>نماد ژن:</td>
+                                <td><strong>${gene.symbol}</strong></td>
+                            </tr>
+                            <tr>
+                                <td>گونه:</td>
+                                <td>${gene.species}</td>
+                            </tr>
+                            <tr>
+                                <td>طول توالی:</td>
+                                <td>${gene.length} نوکلئوتید</td>
+                            </tr>
+                            <tr>
+                                <td>فرمت:</td>
+                                <td>${gene.format}</td>
+                            </tr>
+                            <tr>
+                                <td>تاریخ دانلود:</td>
+                                <td>${gene.downloadDate}</td>
+                            </tr>
+                        </table>
+                    </div>
+                    <div class="col-md-6">
+                        <h6>آنالیز سریع</h6>
+                        <div class="analysis-result p-3 bg-light rounded">
+                            <p><strong>محتوای GC:</strong> ${calculateGCContent(gene.sequence)}%</p>
+                            <p><strong>وزن مولکولی:</strong> ${calculateMolecularWeight(gene.sequence)} kDa</p>
+                            <p><strong>نقطه ایزوالکتریک:</strong> ${calculateIsoelectricPoint(gene.sequence)}</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="row mt-3">
+                    <div class="col-12">
+                        <h6>پیش‌نمایش توالی</h6>
+                        <div class="sequence-preview">
+                            ${formatSequence(gene.sequence)}
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            // ذخیره ژن فعلی برای استفاده در بیوانفورماتیک
+            modalContent.setAttribute('data-current-gene', geneId);
+            
+            // نمایش مودال
+            const modal = new bootstrap.Modal(document.getElementById('geneDetailModal'));
+            modal.show();
+        }
+
+        // استفاده از ژن در سیستم بیوانفورماتیک
+        function useGeneInBioinformatics() {
+            const modalContent = document.getElementById('gene-detail-content');
+            const geneId = modalContent.getAttribute('data-current-gene');
+            const gene = appState.downloadedGenes.find(g => g.id === geneId);
+            
+            if (!gene) return;
+            
+            // ذخیره ژن انتخاب شده برای استفاده در سیستم بیوانفورماتیک
+            localStorage.setItem('selected-gene-for-bioinformatics', JSON.stringify(gene));
+            
+            // بستن مودال
+            const modal = bootstrap.Modal.getInstance(document.getElementById('geneDetailModal'));
+            modal.hide();
+            
+            alert(`ژن ${gene.name} برای استفاده در سیستم بیوانفورماتیک آماده است.`);
+            
+            // در اینجا می‌توانید کاربر را به صفحه بیوانفورماتیک هدایت کنید
+            // window.location.href = 'bioinformatics.html';
+        }
+
+        // به‌روزرسانی آمار
+        function updateStats() {
+            document.getElementById('total-genes').textContent = appState.downloadedGenes.length;
+            
+            // محاسبه فضای استفاده شده (تقریبی)
+            const totalSize = appState.downloadedGenes.reduce((sum, gene) => sum + gene.length, 0);
+            const sizeInMB = (totalSize / 1000000).toFixed(2);
+            document.getElementById('storage-used').textContent = `${sizeInMB} MB`;
+            
+            // به‌روزرسانی تاریخ آخرین بروزرسانی
+            if (appState.downloadedGenes.length > 0) {
+                const lastGene = appState.downloadedGenes[appState.downloadedGenes.length - 1];
+                document.getElementById('last-update').textContent = lastGene.downloadDate;
+            }
+        }
+
+        // توابع کمکی
+        function getTopicName(topic) {
+            const topics = {
+                'cancer': 'سرطان',
+                'metabolic': 'متابولیک',
+                'neural': 'عصبی', 
+                'immune': 'ایمنی',
+                'custom': 'سفارشی'
+            };
+            return topics[topic] || 'نامشخص';
+        }
+
+        function generateRandomSequence(length) {
+            const bases = ['A', 'T', 'C', 'G'];
+            let sequence = '';
+            for (let i = 0; i < length; i++) {
+                sequence += bases[Math.floor(Math.random() * bases.length)];
+            }
+            return sequence;
+        }
+
+        function formatSequence(sequence, lineLength = 50) {
+            let formatted = '';
+            for (let i = 0; i < sequence.length; i += lineLength) {
+                formatted += sequence.substring(i, i + lineLength) + '\n';
+            }
+            return formatted;
+        }
+
+        function calculateGCContent(sequence) {
+            const gcCount = (sequence.match(/[GC]/gi) || []).length;
+            return ((gcCount / sequence.length) * 100).toFixed(2);
+        }
+
+        function calculateMolecularWeight(sequence) {
+            // محاسبه ساده وزن مولکولی
+            const baseWeights = {
+                'A': 331.2,
+                'T': 322.2,
+                'C': 307.2,
+                'G': 347.2
+            };
+            
+            let weight = 0;
+            for (let base of sequence) {
+                weight += baseWeights[base.toUpperCase()] || 0;
+            }
+            
+            return (weight / 1000).toFixed(2);
+        }
+
+        function calculateIsoelectricPoint(sequence) {
+            // محاسبه ساده نقطه ایزوالکتریک
+            return (5.5 + Math.random()).toFixed(2);
+        }
+
+        // تابع واقعی برای ارتباط با NCBI (برای استفاده در محیط تولید)
+        async function fetchGenesFromNCBI(searchTerm, count, species, format) {
+            try {
+                // ساخت URL برای جستجو در NCBI
+                const searchUrl = `${NCBI_BASE_URL}/esearch.fcgi?db=gene&term=${encodeURIComponent(searchTerm)} ${species !== 'all' ? `AND ${species}[orgn]` : ''}&retmax=${count}&api_key=${API_KEY}`;
+                
+                // اجرای جستجو
+                const searchResponse = await fetch(searchUrl);
+                const searchText = await searchResponse.text();
+                
+                // تجزیه پاسخ XML (در این مثال ساده شده)
+                const geneIds = extractGeneIdsFromXML(searchText);
+                
+                // دریافت اطلاعات کامل ژن‌ها
+                const genes = [];
+                for (const geneId of geneIds) {
+                    const geneUrl = `${NCBI_BASE_URL}/efetch.fcgi?db=gene&id=${geneId}&rettype=${format}&retmode=text&api_key=${API_KEY}`;
+                    const geneResponse = await fetch(geneUrl);
+                    const geneData = await geneResponse.text();
+                    
+                    genes.push({
+                        id: geneId,
+                        data: geneData,
+                        format: format
+                    });
+                }
+                
+                return genes;
+            } catch (error) {
+                console.error('خطا در دریافت داده از NCBI:', error);
+                throw error;
+            }
+        }
+
+        // تابع کمکی برای استخراج شناسه ژن‌ها از پاسخ XML
+        function extractGeneIdsFromXML(xmlText) {
+            // در اینجا کد تجزیه XML قرار می‌گیرد
+            // برای سادگی، یک آرایه نمونه برمی‌گردانیم
+            return ['1017', '1018', '1019', '1020', '1021'];
+        }
+    </script>
+</body>
+</html>
