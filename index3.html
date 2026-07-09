@@ -1546,10 +1546,22 @@
         };
 
         // API Configuration
-        const NCBI_API_KEY = '4105f3d8b90643848f43844a6f0a1998bc08';
-        const DEEPSEEK_API_KEY = 'sk-3139f48a119a40a2b374691c6b86170f';
+        // NOTE: Never hardcode API keys/secrets in client-side source — anything shipped
+        // to the browser is public. Keys are read at runtime from an (optional, gitignored)
+        // window.SYNOVO_CONFIG object. NCBI works without a key (at a lower rate limit);
+        // DeepSeek requires a backend proxy so its key is never exposed to the browser.
+        const RUNTIME_CONFIG = (typeof window !== 'undefined' && window.SYNOVO_CONFIG) || {};
+        const NCBI_API_KEY = RUNTIME_CONFIG.ncbiApiKey || '';
         const NCBI_BASE_URL = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils';
-        const DEEPSEEK_BASE_URL = 'https://api.deepseek.com/v1';
+        const DEEPSEEK_BASE_URL = RUNTIME_CONFIG.deepseekProxyUrl || '';
+        const ncbiApiKeyParam = NCBI_API_KEY ? `&api_key=${encodeURIComponent(NCBI_API_KEY)}` : '';
+
+        // Escape untrusted values before interpolating into innerHTML to prevent XSS.
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, c => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[c]));
+        }
 
         let currentLanguage = 'fa';
         let scene, camera, renderer, controls;
@@ -1657,8 +1669,8 @@
                 const projectElement = document.createElement('div');
                 projectElement.className = 'project-item';
                 projectElement.innerHTML = `
-                    <div class="project-name">${project.name}</div>
-                    <div class="project-date">${project.date}</div>
+                    <div class="project-name">${escapeHtml(project.name)}</div>
+                    <div class="project-date">${escapeHtml(project.date)}</div>
                 `;
                 projectElement.onclick = () => loadProject(project.id);
                 projectList.appendChild(projectElement);
@@ -1707,7 +1719,7 @@
 
             try {
                 // استفاده از API جدید NCBI با پارامترهای صحیح
-                const searchUrl = `${NCBI_BASE_URL}/esearch.fcgi?db=nuccore&term=${encodeURIComponent(query)}&retmax=10&retmode=json&api_key=${NCBI_API_KEY}`;
+                const searchUrl = `${NCBI_BASE_URL}/esearch.fcgi?db=nuccore&term=${encodeURIComponent(query)}&retmax=10&retmode=json${ncbiApiKeyParam}`;
                 
                 console.log('Searching NCBI with URL:', searchUrl);
                 
@@ -1728,7 +1740,7 @@
                     // دریافت اطلاعات برای هر ژن
                     for (const geneId of geneIds) {
                         try {
-                            const summaryUrl = `${NCBI_BASE_URL}/esummary.fcgi?db=nuccore&id=${geneId}&retmode=json&api_key=${NCBI_API_KEY}`;
+                            const summaryUrl = `${NCBI_BASE_URL}/esummary.fcgi?db=nuccore&id=${geneId}&retmode=json${ncbiApiKeyParam}`;
                             const summaryResponse = await fetch(summaryUrl);
                             const summaryData = await summaryResponse.json();
                             
@@ -1786,15 +1798,15 @@
             } else {
                 results.forEach((result, index) => {
                     resultsHtml += `
-                        <div class="ncbi-item" onclick="selectNCBIResult(${index}, '${result.sequence}')">
+                        <div class="ncbi-item" onclick="selectNCBIResult(${index})">
                             <div class="d-flex justify-content-between align-items-start">
                                 <div>
-                                    <h6 class="mb-1">${result.title}</h6>
-                                    <p class="mb-1 text-muted small">${result.description}</p>
+                                    <h6 class="mb-1">${escapeHtml(result.title)}</h6>
+                                    <p class="mb-1 text-muted small">${escapeHtml(result.description)}</p>
                                 </div>
-                                <span class="badge badge-modern">${result.type}</span>
+                                <span class="badge badge-modern">${escapeHtml(result.type)}</span>
                             </div>
-                            <small class="text-muted">ID: ${result.id}</small>
+                            <small class="text-muted">ID: ${escapeHtml(result.id)}</small>
                         </div>
                     `;
                 });
@@ -1803,7 +1815,7 @@
             document.getElementById('ncbiResults').innerHTML = resultsHtml;
         }
 
-        function selectNCBIResult(index, sequence) {
+        function selectNCBIResult(index) {
             showAlert(currentLanguage === 'fa' ? 'ژن انتخاب شد' : 'Gene selected', 'info');
         }
 
