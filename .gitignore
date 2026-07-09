@@ -1,0 +1,6 @@
+# Local runtime configuration containing API keys — never commit.
+config.js
+
+# Environment files
+.env
+.env.*

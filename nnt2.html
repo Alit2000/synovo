@@ -117,10 +117,10 @@
                 </div>
                 <div class="col-md-4 text-md-end">
                     <div class="bg-light text-dark p-3 rounded">
-                        <small>API Key فعال</small>
+                        <small>NCBI E-utilities</small>
                         <div class="d-flex align-items-center mt-1">
                             <div class="bg-success rounded-circle me-2" style="width: 10px; height: 10px;"></div>
-                            <code>4105f3d8b90643848f43844a6f0a1998bc08</code>
+                            <span id="apiKeyStatus">متصل</span>
                         </div>
                     </div>
                 </div>
@@ -301,8 +301,20 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         // API Key و تنظیمات
-        const API_KEY = '4105f3d8b90643848f43844a6f0a1998bc08';
+        // NOTE: Never hardcode API keys in client-side source — anything shipped to the
+        // browser is public. The key is read at runtime from an (optional, gitignored)
+        // window.SYNOVO_CONFIG object. NCBI works without a key (at a lower rate limit).
+        const RUNTIME_CONFIG = (typeof window !== 'undefined' && window.SYNOVO_CONFIG) || {};
+        const API_KEY = RUNTIME_CONFIG.ncbiApiKey || '';
         const NCBI_BASE_URL = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils';
+        const ncbiApiKeyParam = API_KEY ? `&api_key=${encodeURIComponent(API_KEY)}` : '';
+
+        // Escape untrusted values before interpolating into innerHTML to prevent XSS.
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, c => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[c]));
+        }
         
         // وضعیت برنامه
         const appState = {
@@ -485,12 +497,12 @@
                     <div class="gene-item" data-gene-id="${gene.id}">
                         <div class="d-flex justify-content-between align-items-start">
                             <div>
-                                <h6 class="mb-1">${gene.name} (${gene.symbol})</h6>
-                                <p class="mb-1 small text-muted">${gene.description}</p>
+                                <h6 class="mb-1">${escapeHtml(gene.name)} (${escapeHtml(gene.symbol)})</h6>
+                                <p class="mb-1 small text-muted">${escapeHtml(gene.description)}</p>
                                 <div class="d-flex">
-                                    <span class="badge bg-secondary me-2">${gene.species}</span>
-                                    <span class="badge bg-info me-2">${gene.length} bp</span>
-                                    <span class="badge bg-light text-dark">${gene.format}</span>
+                                    <span class="badge bg-secondary me-2">${escapeHtml(gene.species)}</span>
+                                    <span class="badge bg-info me-2">${escapeHtml(gene.length)} bp</span>
+                                    <span class="badge bg-light text-dark">${escapeHtml(gene.format)}</span>
                                 </div>
                             </div>
                             <div>
@@ -527,31 +539,31 @@
                         <table class="table table-sm">
                             <tr>
                                 <td>شناسه ژن:</td>
-                                <td><strong>${gene.id}</strong></td>
+                                <td><strong>${escapeHtml(gene.id)}</strong></td>
                             </tr>
                             <tr>
                                 <td>نام ژن:</td>
-                                <td><strong>${gene.name}</strong></td>
+                                <td><strong>${escapeHtml(gene.name)}</strong></td>
                             </tr>
                             <tr>
                                 <td>نماد ژن:</td>
-                                <td><strong>${gene.symbol}</strong></td>
+                                <td><strong>${escapeHtml(gene.symbol)}</strong></td>
                             </tr>
                             <tr>
                                 <td>گونه:</td>
-                                <td>${gene.species}</td>
+                                <td>${escapeHtml(gene.species)}</td>
                             </tr>
                             <tr>
                                 <td>طول توالی:</td>
-                                <td>${gene.length} نوکلئوتید</td>
+                                <td>${escapeHtml(gene.length)} نوکلئوتید</td>
                             </tr>
                             <tr>
                                 <td>فرمت:</td>
-                                <td>${gene.format}</td>
+                                <td>${escapeHtml(gene.format)}</td>
                             </tr>
                             <tr>
                                 <td>تاریخ دانلود:</td>
-                                <td>${gene.downloadDate}</td>
+                                <td>${escapeHtml(gene.downloadDate)}</td>
                             </tr>
                         </table>
                     </div>
@@ -679,7 +691,7 @@
         async function fetchGenesFromNCBI(searchTerm, count, species, format) {
             try {
                 // ساخت URL برای جستجو در NCBI
-                const searchUrl = `${NCBI_BASE_URL}/esearch.fcgi?db=gene&term=${encodeURIComponent(searchTerm)} ${species !== 'all' ? `AND ${species}[orgn]` : ''}&retmax=${count}&api_key=${API_KEY}`;
+                const searchUrl = `${NCBI_BASE_URL}/esearch.fcgi?db=gene&term=${encodeURIComponent(searchTerm)} ${species !== 'all' ? `AND ${species}[orgn]` : ''}&retmax=${count}${ncbiApiKeyParam}`;
                 
                 // اجرای جستجو
                 const searchResponse = await fetch(searchUrl);
@@ -691,7 +703,7 @@
                 // دریافت اطلاعات کامل ژن‌ها
                 const genes = [];
                 for (const geneId of geneIds) {
-                    const geneUrl = `${NCBI_BASE_URL}/efetch.fcgi?db=gene&id=${geneId}&rettype=${format}&retmode=text&api_key=${API_KEY}`;
+                    const geneUrl = `${NCBI_BASE_URL}/efetch.fcgi?db=gene&id=${geneId}&rettype=${format}&retmode=text${ncbiApiKeyParam}`;
                     const geneResponse = await fetch(geneUrl);
                     const geneData = await geneResponse.text();
                     
