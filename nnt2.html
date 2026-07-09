@@ -328,10 +328,15 @@
         // بارگذاری داده‌های ذخیره شده
         function loadSavedData() {
             const savedGenes = localStorage.getItem('ncbi-downloaded-genes');
-            if (savedGenes) {
-                appState.downloadedGenes = JSON.parse(savedGenes);
-                displayDownloadedGenes();
+            if (!savedGenes) return;
+            try {
+                const parsed = JSON.parse(savedGenes);
+                appState.downloadedGenes = Array.isArray(parsed) ? parsed : [];
+            } catch (error) {
+                console.error('Failed to parse saved genes from localStorage:', error);
+                appState.downloadedGenes = [];
             }
+            displayDownloadedGenes();
         }
 
         // ذخیره داده‌ها
@@ -405,13 +410,19 @@
                     progressText.textContent = 'دانلود با موفقیت completed!';
                     clearInterval(interval);
                     
-                    // ایجاد داده‌های نمونه
-                    generateSampleGenes(topic, count, species, format);
-                    
-                    // بازنشانی وضعیت
-                    appState.downloadInProgress = false;
-                    document.getElementById('download-btn').disabled = false;
-                    document.getElementById('download-btn').innerHTML = '<i class="fas fa-download"></i> شروع دانلود کتابخانه ژنی';
+                    try {
+                        // ایجاد داده‌های نمونه
+                        generateSampleGenes(topic, count, species, format);
+                    } catch (error) {
+                        console.error('خطا در تولید ژن‌های نمونه:', error);
+                        progressText.textContent = 'خطا در پردازش داده‌ها. لطفاً دوباره تلاش کنید.';
+                        alert('خطا در پردازش داده‌ها. لطفاً دوباره تلاش کنید.');
+                    } finally {
+                        // بازنشانی وضعیت
+                        appState.downloadInProgress = false;
+                        document.getElementById('download-btn').disabled = false;
+                        document.getElementById('download-btn').innerHTML = '<i class="fas fa-download"></i> شروع دانلود کتابخانه ژنی';
+                    }
                 }
             }, 100);
         }
@@ -683,6 +694,9 @@
                 
                 // اجرای جستجو
                 const searchResponse = await fetch(searchUrl);
+                if (!searchResponse.ok) {
+                    throw new Error(`NCBI search failed! status: ${searchResponse.status}`);
+                }
                 const searchText = await searchResponse.text();
                 
                 // تجزیه پاسخ XML (در این مثال ساده شده)
@@ -693,6 +707,9 @@
                 for (const geneId of geneIds) {
                     const geneUrl = `${NCBI_BASE_URL}/efetch.fcgi?db=gene&id=${geneId}&rettype=${format}&retmode=text&api_key=${API_KEY}`;
                     const geneResponse = await fetch(geneUrl);
+                    if (!geneResponse.ok) {
+                        throw new Error(`NCBI fetch failed for gene ${geneId}! status: ${geneResponse.status}`);
+                    }
                     const geneData = await geneResponse.text();
                     
                     genes.push({

@@ -497,6 +497,20 @@
         let currentLanguage = 'fa';
         let currentUser = null;
 
+        // Safely read and parse JSON from localStorage, returning a fallback on error
+        // so that corrupted stored data cannot silently break login/registration.
+        function loadJSON(key, fallback) {
+            const raw = localStorage.getItem(key);
+            if (raw === null) return fallback;
+            try {
+                const parsed = JSON.parse(raw);
+                return parsed == null ? fallback : parsed;
+            } catch (error) {
+                console.error(`Failed to parse localStorage key "${key}":`, error);
+                return fallback;
+            }
+        }
+
         // تغییر زبان
         function toggleLanguage() {
             currentLanguage = currentLanguage === 'fa' ? 'en' : 'fa';
@@ -629,7 +643,7 @@
             }
             
             // بررسی وجود کاربر
-            const users = JSON.parse(localStorage.getItem('ail_users')) || [];
+            const users = loadJSON('ail_users', []);
             const existingUser = users.find(user => user.email === email);
             
             if (existingUser) {
@@ -687,8 +701,16 @@
             }
             
             // بررسی کاربر
-            const users = JSON.parse(localStorage.getItem('ail_users')) || [];
-            const user = users.find(u => u.email === email && atob(u.password) === password);
+            const users = loadJSON('ail_users', []);
+            const user = users.find(u => {
+                if (u.email !== email) return false;
+                try {
+                    return atob(u.password) === password;
+                } catch (error) {
+                    console.error('Failed to decode stored password:', error);
+                    return false;
+                }
+            });
             
             if (!user) {
                 showAlert(
@@ -776,9 +798,8 @@
             applyTranslations();
             
             // بررسی اگر کاربر قبلاً وارد شده
-            const savedUser = localStorage.getItem('ail_current_user');
-            if (savedUser) {
-                currentUser = JSON.parse(savedUser);
+            currentUser = loadJSON('ail_current_user', null);
+            if (currentUser) {
                 showUserInfo();
             } else {
                 showWelcomeScreen();
