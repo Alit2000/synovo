@@ -1556,8 +1556,23 @@
         let dnaScene, dnaCamera, dnaRenderer;
         let rnaScene, rnaCamera, rnaRenderer;
         let currentProject = null;
-        let projects = JSON.parse(localStorage.getItem('ail_projects')) || [];
-        let analysisHistory = JSON.parse(localStorage.getItem('ail_analysis_history')) || [];
+
+        // Safely read and parse JSON from localStorage, returning a fallback on error
+        // so that corrupted stored data cannot silently break initialization.
+        function loadJSON(key, fallback) {
+            const raw = localStorage.getItem(key);
+            if (raw === null) return fallback;
+            try {
+                const parsed = JSON.parse(raw);
+                return parsed == null ? fallback : parsed;
+            } catch (error) {
+                console.error(`Failed to parse localStorage key "${key}":`, error);
+                return fallback;
+            }
+        }
+
+        let projects = loadJSON('ail_projects', []);
+        let analysisHistory = loadJSON('ail_analysis_history', []);
 
         // راه‌اندازی اولیه
         document.addEventListener('DOMContentLoaded', function() {
@@ -1730,6 +1745,9 @@
                         try {
                             const summaryUrl = `${NCBI_BASE_URL}/esummary.fcgi?db=nuccore&id=${geneId}&retmode=json&api_key=${NCBI_API_KEY}`;
                             const summaryResponse = await fetch(summaryUrl);
+                            if (!summaryResponse.ok) {
+                                throw new Error(`HTTP error! status: ${summaryResponse.status}`);
+                            }
                             const summaryData = await summaryResponse.json();
                             
                             const geneInfo = summaryData.result[geneId];
@@ -2486,11 +2504,11 @@ startxref
             fileSize.textContent = (currentSize + sizes[fileType]).toFixed(1) + ' MB';
             
             // ذخیره در localStorage
-            const downloadStats = JSON.parse(localStorage.getItem('ail_download_stats')) || {
+            const downloadStats = loadJSON('ail_download_stats', {
                 total: 0,
                 lastDownload: '',
                 totalSize: 0
-            };
+            });
             
             downloadStats.total++;
             downloadStats.lastDownload = new Date().toISOString();
@@ -2501,11 +2519,11 @@ startxref
 
         // بارگذاری آمار دانلود هنگام لود صفحه
         function loadDownloadStats() {
-            const stats = JSON.parse(localStorage.getItem('ail_download_stats')) || {
+            const stats = loadJSON('ail_download_stats', {
                 total: 0,
                 lastDownload: '',
                 totalSize: 0
-            };
+            });
             
             document.getElementById('totalDownloads').textContent = stats.total;
             document.getElementById('lastDownload').textContent = stats.lastDownload ? 
@@ -2717,7 +2735,9 @@ startxref
         }
 
         function showAlert(message, type) {
-            const alertClass = type === 'success' ? 'alert-success' : type === 'warning' ? 'alert-warning' : 'alert-info';
+            const alertClass = type === 'success' ? 'alert-success' :
+                               type === 'warning' ? 'alert-warning' :
+                               type === 'error' ? 'alert-danger' : 'alert-info';
             const alertHtml = `
                 <div class="alert ${alertClass} alert-dismissible fade show" role="alert">
                     ${message}
